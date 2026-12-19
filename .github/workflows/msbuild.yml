@@ -8,7 +8,7 @@ env:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
     continue-on-error: true
 
     strategy:
@@ -90,7 +90,7 @@ jobs:
       shell: cmd
       run: |
         md libssh2-build && cd libssh2-build
-        cmake -DCRYPTO_BACKEND=WinCNG -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=%LIBSSH2DIR% -DCMAKE_BUILD_TYPE=Release -A Win32 ..\libssh2-libssh2-1.10.0
+        cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCRYPTO_BACKEND=WinCNG -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=%LIBSSH2DIR% -DCMAKE_BUILD_TYPE=Release -A Win32 ..\libssh2-libssh2-1.10.0
         cmake --build . --target install
 
     - name: Build hhp2cached

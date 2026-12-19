@@ -4,10 +4,10 @@ on: [push, pull_request]
 
 jobs:
   check-style:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
 
     - name: Update package lists
       run: sudo apt-get update

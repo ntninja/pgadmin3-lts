@@ -57,13 +57,25 @@ jobs:
           --with-libxml2="$XML2_PREFIX" --with-libxslt="$XSLT_PREFIX" \
           --with-libssl-prefix="$SSL_PREFIX" \
           CPPFLAGS="-I$BREW_PREFIX/include" LDFLAGS="-L$BREW_PREFIX/lib" \
-          || { cat config.log | tail -80; exit 1; }
+          > configure.log 2>&1 || {
+            tail -40 configure.log | sed 's/^/::error::configure: /'
+            grep -B2 -A8 "error:" config.log | tail -40 | sed 's/^/::error::config.log: /'
+            exit 1; }
+        tail -30 configure.log
 
     - name: Run make
-      run: make -j"$(sysctl -n hw.ncpu)" all
+      run: |
+        # Job logs need a login to read: report errors as annotations too
+        make -j"$(sysctl -n hw.ncpu)" all > make.log 2>&1 || {
+          grep -E "error:|Error [0-9]|undefined|ld: " make.log | sort -u | head -40 | sed 's/^/::error::/'
+          tail -20 make.log; exit 1; }
+        grep -c "warning:" make.log || true
 
     - name: Build appbundle
-      run: make install
+      run: |
+        make install > install.log 2>&1 || {
+          tail -30 install.log | sed 's/^/::error::install: /'; exit 1; }
+        tail -40 install.log
 
     - name: Check appbundle
       run: |
@@ -78,6 +90,7 @@ jobs:
           fi
         done
         test $bad = 0
+        ls "$app/Contents/Frameworks" | sed 's/^/::notice::bundled: /'
         # The bundled PostgreSQL tools must run from the bundle alone
         for t in pg_dump pg_dumpall pg_restore psql; do
           "$app/Contents/SharedSupport/$t" --version

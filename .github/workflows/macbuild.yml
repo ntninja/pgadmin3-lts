@@ -33,6 +33,11 @@ jobs:
           ln -s "$(ls "$WX_PREFIX"/bin/wx-config* | head -1)" "$RUNNER_TEMP/wx/bin/wx-config"
           WX_PREFIX="$RUNNER_TEMP/wx"
         fi
+        # make xrc runs wxrc from PATH; it may only exist as wxrc-X.Y
+        mkdir -p "$RUNNER_TEMP/wxrc"
+        WXRC="$(ls "$(brew --prefix "$WX_FORMULA")"/bin/wxrc* | head -1)"
+        ln -sf "$WXRC" "$RUNNER_TEMP/wxrc/wxrc"
+        echo "$RUNNER_TEMP/wxrc" >> "$GITHUB_PATH"
         WX_VERSION="$("$WX_PREFIX/bin/wx-config" --version | cut -d. -f1,2)"
         echo "wxWidgets $WX_VERSION in $WX_PREFIX"
         {

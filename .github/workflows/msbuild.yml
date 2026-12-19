@@ -2,9 +2,9 @@ name: MSBuild
 
 on: [push, pull_request]
 
-# Needed to create GitHub releases when a tag is pushed
+# Read-only by default; only the release job below can write
 permissions:
-  contents: write
+  contents: read
 
 env:
   # Path to the solution file relative to the root of the project.
@@ -38,9 +38,11 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Add MSBuild to PATH
-      uses: microsoft/setup-msbuild@v3
+      uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
 
     - name: Set environment variables
       shell: cmd
@@ -101,7 +103,7 @@ jobs:
 
     - name: Set up Visual Studio shell
       if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
-      uses: egor-tensin/vs-shell@v2
+      uses: egor-tensin/vs-shell@3b829f5acc8082151a836f5a3a179f69336ae1f2 # v2.3.0
       with:
         arch: x86
 
@@ -255,19 +257,38 @@ jobs:
         name: pgAdmin3-x64-${{matrix.build_conf}}
         path: dist/pgAdmin3
 
-    # Pushing a tag (e.g. v1.23.2) publishes the installer and a zip of the
-    # portable build as permanent GitHub release assets.
+
+  # Pushing a tag (e.g. v1.23.2) publishes the x64 installer and a zip of the
+  # portable build as permanent GitHub release assets. This is the only job
+  # with write access, and it runs no build code.
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: pgAdmin3-x64-Installer
+        path: installer
+
+    - uses: actions/download-artifact@v8
+      with:
+        name: pgAdmin3-x64-Release
+        path: pgAdmin3
+
     - name: Package release assets
-      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' && github.ref_type == 'tag' }}
-      shell: pwsh
+      env:
+        TAG: ${{ github.ref_name }}
       run: |
-        $tag = '${{ github.ref_name }}'
-        New-Item -ItemType Directory -Force -Path release | Out-Null
-        Copy-Item pkg\win32\pgadmin3-x64.msi "release\pgadmin3-$tag-x64.msi"
-        Compress-Archive -Path dist\pgAdmin3 -DestinationPath "release\pgadmin3-$tag-x64-portable.zip"
+        mkdir release
+        cp installer/pgadmin3-x64.msi "release/pgadmin3-${TAG}-x64.msi"
+        zip -qr "release/pgadmin3-${TAG}-x64-portable.zip" pgAdmin3
+        ls -l release
 
     - name: Publish release
-      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' && github.ref_type == 'tag' }}
-      uses: softprops/action-gh-release@v3
+      uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
       with:
         files: release/*

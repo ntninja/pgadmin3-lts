@@ -2,6 +2,10 @@ name: Ubuntu build
 
 on: [push, pull_request]
 
+# Needed to create GitHub releases when a tag is pushed
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on:  ${{ matrix.os }}

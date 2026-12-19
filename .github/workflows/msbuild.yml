@@ -2,6 +2,10 @@ name: MSBuild
 
 on: [push, pull_request]
 
+# Needed to create GitHub releases when a tag is pushed
+permissions:
+  contents: write
+
 env:
   # Path to the solution file relative to the root of the project.
   SOLUTION_FILE_PATH: .
@@ -250,3 +254,20 @@ jobs:
       with:
         name: pgAdmin3-x64-${{matrix.build_conf}}
         path: dist/pgAdmin3
+
+    # Pushing a tag (e.g. v1.23.2) publishes the installer and a zip of the
+    # portable build as permanent GitHub release assets.
+    - name: Package release assets
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' && github.ref_type == 'tag' }}
+      shell: pwsh
+      run: |
+        $tag = '${{ github.ref_name }}'
+        New-Item -ItemType Directory -Force -Path release | Out-Null
+        Copy-Item pkg\win32\pgadmin3-x64.msi "release\pgadmin3-$tag-x64.msi"
+        Compress-Archive -Path dist\pgAdmin3 -DestinationPath "release\pgadmin3-$tag-x64-portable.zip"
+
+    - name: Publish release
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' && github.ref_type == 'tag' }}
+      uses: softprops/action-gh-release@v3
+      with:
+        files: release/*

@@ -228,10 +228,14 @@ jobs:
       if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' }}
       working-directory: pkg\win32
       shell: cmd
-      # Make.bat does not set an exit code on failure, so check for the package
+      # Make.bat does not set an exit code on failure, so check for the package,
+      # and surface WiX errors as annotations so they show in the run summary
       run: |
-        call Make.bat 1.23 142 "%VCREDISTDIR%\." x64
-        if not exist pgadmin3-x64.msi exit /b 1
+        call Make.bat 1.23 142 "%VCREDISTDIR%\." x64 > make.log 2>&1
+        type make.log
+        if exist pgadmin3-x64.msi exit /b 0
+        powershell -NoProfile -Command "Select-String -Path make.log -Pattern 'error|warning|Could not' | Select-Object -First 20 | ForEach-Object { '::error::' + $_.Line.Trim() }"
+        exit /b 1
 
     - name: Upload x64 installer
       if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' }}

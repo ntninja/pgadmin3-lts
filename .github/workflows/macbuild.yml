@@ -1,0 +1,121 @@
+name: macOS build
+
+on: [push, pull_request]
+
+# Read-only by default; only the release job below can write
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Apple Silicon (arm64) runner: the build is native arm64
+    runs-on: macos-15
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Install libraries
+      run: |
+        brew update --quiet
+        # Prefer wxWidgets 3.2, the version the Linux build is tested with
+        if brew info --formula wxwidgets@3.2 > /dev/null 2>&1; then WXF=wxwidgets@3.2; else WXF=wxwidgets; fi
+        brew install autoconf automake libtool pkgconf "$WXF" libpq libssh2 libxml2 libxslt openssl@3 dylibbundler
+        echo "WX_FORMULA=$WXF" >> "$GITHUB_ENV"
+
+    - name: Locate libraries
+      run: |
+        WX_PREFIX="$(brew --prefix "$WX_FORMULA")"
+        # configure expects DIR/bin/wx-config; versioned formulas may only ship wx-config-X.Y
+        if ! test -x "$WX_PREFIX/bin/wx-config"; then
+          mkdir -p "$RUNNER_TEMP/wx/bin"
+          ln -s "$(ls "$WX_PREFIX"/bin/wx-config* | head -1)" "$RUNNER_TEMP/wx/bin/wx-config"
+          WX_PREFIX="$RUNNER_TEMP/wx"
+        fi
+        WX_VERSION="$("$WX_PREFIX/bin/wx-config" --version | cut -d. -f1,2)"
+        echo "wxWidgets $WX_VERSION in $WX_PREFIX"
+        {
+          echo "WX_PREFIX=$WX_PREFIX"
+          echo "WX_VERSION=$WX_VERSION"
+          echo "BREW_PREFIX=$(brew --prefix)"
+          echo "PQ_PREFIX=$(brew --prefix libpq)"
+          echo "XML2_PREFIX=$(brew --prefix libxml2)"
+          echo "XSLT_PREFIX=$(brew --prefix libxslt)"
+          echo "SSL_PREFIX=$(brew --prefix openssl@3)"
+        } >> "$GITHUB_ENV"
+        "$(brew --prefix libpq)/bin/pg_dump" --version
+
+    - name: Run bootstrap
+      run: ./bootstrap
+
+    - name: Run configure
+      run: |
+        ./configure --enable-appbundle --enable-databasedesigner \
+          --with-wx="$WX_PREFIX" --with-wx-version="$WX_VERSION" \
+          --with-pgsql="$PQ_PREFIX" \
+          --with-libxml2="$XML2_PREFIX" --with-libxslt="$XSLT_PREFIX" \
+          --with-libssl-prefix="$SSL_PREFIX" \
+          CPPFLAGS="-I$BREW_PREFIX/include" LDFLAGS="-L$BREW_PREFIX/lib" \
+          || { cat config.log | tail -80; exit 1; }
+
+    - name: Run make
+      run: make -j"$(sysctl -n hw.ncpu)" all
+
+    - name: Build appbundle
+      run: make install
+
+    - name: Check appbundle
+      run: |
+        app=pgAdmin3.app
+        file "$app/Contents/MacOS/pgAdmin3"
+        # No library may still be loaded from Homebrew
+        bad=0
+        for f in "$app"/Contents/MacOS/* "$app"/Contents/SharedSupport/* "$app"/Contents/Frameworks/*; do
+          test -f "$f" && file "$f" | grep -q Mach-O || continue
+          if otool -L "$f" | tail -n +2 | grep -E "$BREW_PREFIX|/usr/local/"; then
+            echo "::error::$f still links to a library outside the bundle"; bad=1
+          fi
+        done
+        test $bad = 0
+        # The bundled PostgreSQL tools must run from the bundle alone
+        for t in pg_dump pg_dumpall pg_restore psql; do
+          "$app/Contents/SharedSupport/$t" --version
+        done
+        codesign --verify --deep --strict --verbose=2 "$app"
+        /usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist"
+        du -sh "$app"
+
+    - name: Create disk image
+      run: pkg/mac/create-dmg.sh pgAdmin3-arm64.dmg pgAdmin3.app
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: pgAdmin3-macos-arm64
+        path: pgAdmin3-arm64.dmg
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: pgAdmin3-macos-arm64
+        path: dmg
+
+    - name: Package release assets
+      env:
+        TAG: ${{ github.ref_name }}
+      run: |
+        mkdir release
+        cp dmg/pgAdmin3-arm64.dmg "release/pgadmin3-${TAG}-macos-arm64.dmg"
+        ls -l release
+
+    - name: Publish release
+      uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      with:
+        files: release/*

@@ -1,93 +1,82 @@
 #!/bin/sh
+#
+# Make an appbundle self-contained: copy every non-system library that the
+# executables in Contents/MacOS and Contents/SharedSupport need into
+# Contents/Frameworks, point them at the copies, and sign the result.
+#
+# Requires dylibbundler (brew install dylibbundler).
+#
+# Set CODESIGN_IDENTITY to a Developer ID to sign for distribution; the
+# default ("-") is an ad-hoc signature, which Apple Silicon requires for any
+# executable code to run at all.
+
 bundle="$1"
 
-if ! test -d "$bundle" ; then
+if ! test -d "$bundle/Contents/MacOS" ; then
 	echo "$bundle is no bundle!" >&2
 	exit 1
 fi
 
-test -d "$bundle/Contents/Frameworks" || mkdir -p "$bundle/Contents/Frameworks" || exit 1
+if ! command -v dylibbundler > /dev/null 2>&1 ; then
+	echo "dylibbundler not found (brew install dylibbundler)" >&2
+	exit 1
+fi
 
-function CompleteSingleApp() {
-	local bundle=$1 tag=$(basename "$1") todo todo_old fw_relpath lib lib_bn nested_app na_relpath
+set -e
 
-	echo "Completing app: $bundle"
-	pushd "$bundle" > /dev/null
+fw="$bundle/Contents/Frameworks"
+mkdir -p "$fw"
 
-	#We skip nested apps here - those are treated specially
-	todo=$(file `find ./ -perm +0111 ! -type d ! -path "*.app/*" ! -name "*.app"` | grep -E "Mach-O (i386 )?executable" | awk -F ':| ' '{ORS=" "; print $1}' | uniq)
+# Every Mach-O executable of the bundle (pgAdmin3 and the PostgreSQL tools)
+fix_args=""
+for exe in "$bundle"/Contents/MacOS/* "$bundle"/Contents/SharedSupport/*; do
+	if test -f "$exe" && test -x "$exe" && file "$exe" | grep -q "Mach-O"; then
+		echo "Bundling libraries for: $exe"
+		fix_args="$fix_args -x $exe"
+	fi
+done
 
-	echo "App: $tag: Found executables: $todo"
-	while test "$todo" != ""; do
-		todo_old=$todo ;
-		todo="" ;
-		for todo_obj in $todo_old; do
-			echo "App: $tag: Post-processing: $todo_obj"
+if test -z "$fix_args"; then
+	echo "No executables found in $bundle" >&2
+	exit 1
+fi
 
-			#Figure out the relative path from todo_obj to Contents/Frameworks
-			fw_relpath=$(echo "$todo_obj" |\
-				sed -n 's|^\(\.//*\)\(\([^/][^/]*/\)*\)[^/][^/]*$|\2|gp' | \
-				sed -n 's|[^/][^/]*/|../|gp' \
-			)"Contents/Frameworks"
+# Libraries referenced through @rpath are looked up in these directories
+search_args=""
+for dir in /opt/homebrew/lib /usr/local/lib $EXTRA_LIB_DIRS; do
+	test -d "$dir" && search_args="$search_args -s $dir"
+done
 
-			#Find all libraries $todo_obj depends on, but skip system libraries
-			for lib in $(
-				otool -L $todo_obj | \
-				sed -n 's|^.*[[:space:]]\([^[:space:]]*\.dylib\).*$|\1|p' | \
-				egrep -v '^(/usr/lib)|(/System)|@executable_path@' \
-			); do
-				lib_bn="$(basename "$lib")" ;
-				if ! test -f "Contents/Frameworks/$lib_bn"; then
-                                        target_file=""
-					target_path=""
-					echo "App: $tag: Adding symlink: $lib_bn (because of: $todo_obj)"
-					cp -R "$lib" "Contents/Frameworks/$lib_bn"
-					if ! test -L "Contents/Frameworks/$lib_bn"; then
-						chmod 755 "Contents/Frameworks/$lib_bn"
-					else
-						target_file=$(readlink "$lib")
-						target_path=$(dirname "$lib")/$target_file
-					        echo "App: $tag: Adding symlink target: $target_path"
-						cp "$target_path" "Contents/Frameworks/$target_file"
-						chmod 755 "Contents/Frameworks/$target_file"
-					fi
-					echo "Rewriting ID in Contents/Frameworks/$lib_bn to $lib_bn"
-                                        install_name_tool \
-                                                -id "$lib_bn" \
-                                                "Contents/Frameworks/$lib_bn" || exit 1
-					todo="$todo ./Contents/Frameworks/$lib_bn"
-				fi
-				echo "Rewriting library $lib to @executable_path/$fw_relpath/$lib_bn in $todo_obj"
-				install_name_tool -change \
-					"$lib" \
-					"@executable_path/$fw_relpath/$lib_bn" \
-					"$todo_obj" || exit 1
-                                install_name_tool -change \
-                                        "$target_path" \
-                                        "@executable_path/$fw_relpath/$target_file" \
-                                        "$todo_obj" || exit 1
-			done
-		done
-	done
+# Both Contents/MacOS and Contents/SharedSupport are one level below
+# Contents, so the same relative path reaches Contents/Frameworks.
+# shellcheck disable=SC2086
+dylibbundler -b -of -cd -ns $fix_args $search_args \
+	-d "$fw" -p "@executable_path/../Frameworks/"
 
-	#We handle only one level here, because this is recursive anyway
-	for nested_app in $(find ./ -type d -name "*.app" ! -path "*.app/*"); do
-		echo "App: $tag: Post-processing nested app: $nested_app"
-		
-		if ! test -d "$nested_app/Contents/Frameworks"; then
-			echo "App: "$(basename "$nested_app")": Symlinking Frameworks-folder to parent $bundle"
-			na_relpath=$(echo "$nested_app" |\
-				sed -n 's|^\(\.//*\)\(\([^/][^/]*/\)*\)[^/][^/]*$|\2|gp' | \
-				sed -n 's|[^/][^/]*/|../|gp' \
-			)"Contents/Frameworks"
-			ln -s "../../$na_relpath" "$nested_app/Contents/Frameworks"
-		fi
-		
-		CompleteSingleApp "$nested_app"
-	done
+# Record the newest macOS version required by any bundled binary, so
+# Finder refuses to launch on an older macOS instead of crashing.
+minos=$(
+	for f in "$bundle"/Contents/MacOS/* "$bundle"/Contents/SharedSupport/* "$fw"/*; do
+		test -f "$f" && file "$f" | grep -q "Mach-O" || continue
+		otool -l "$f" | awk '/LC_BUILD_VERSION/ {b=1} b && $1 == "minos" {print $2; exit}
+		                     /LC_VERSION_MIN_MACOSX/ {v=1} v && $1 == "version" {print $2; exit}'
+	done | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
+)
+if test -n "$minos"; then
+	echo "Minimum macOS version: $minos"
+	/usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $minos" "$bundle/Contents/Info.plist"
+fi
 
-	echo "App completed: $bundle"
-	popd > /dev/null
-}
+# Rewriting install names invalidated any existing signatures: sign every
+# library and executable, then the bundle itself.
+identity="${CODESIGN_IDENTITY:--}"
+find "$fw" -type f -name "*.dylib" -exec codesign --force --sign "$identity" {} \;
+for exe in "$bundle"/Contents/SharedSupport/*; do
+	if test -f "$exe" && test -x "$exe" && file "$exe" | grep -q "Mach-O"; then
+		codesign --force --sign "$identity" "$exe"
+	fi
+done
+codesign --force --sign "$identity" "$bundle"
+codesign --verify --strict --verbose=2 "$bundle"
 
-CompleteSingleApp "$bundle"
+echo "App completed: $bundle"

@@ -51,7 +51,9 @@ jobs:
     - name: Run bootstrap
       run: |
         ls "$(brew --prefix gettext)"/share/gettext/m4/lib-link.m4 "$(brew --prefix gettext)"/share/aclocal/lib-link.m4 2>/dev/null || true
-        ./bootstrap > bootstrap.log 2>&1 || {
+        # Only gettext's lib-link.m4 macros are used; with gettext installed,
+        # autoreconf would also run autopoint, which clobbers config/config.rpath
+        AUTOPOINT=true ./bootstrap > bootstrap.log 2>&1 || {
           tail -30 bootstrap.log | sed 's/^/::error::bootstrap: /'; exit 1; }
         cat bootstrap.log
 

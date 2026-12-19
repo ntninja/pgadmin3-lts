@@ -21,7 +21,7 @@ jobs:
         brew update --quiet
         # Prefer wxWidgets 3.2, the version the Linux build is tested with
         if brew info --formula wxwidgets@3.2 > /dev/null 2>&1; then WXF=wxwidgets@3.2; else WXF=wxwidgets; fi
-        brew install autoconf automake libtool pkgconf "$WXF" libpq libssh2 libxml2 libxslt openssl@3 dylibbundler
+        brew install autoconf automake pkgconf gettext "$WXF" libpq libssh2 libxml2 libxslt openssl@3 dylibbundler
         echo "WX_FORMULA=$WXF" >> "$GITHUB_ENV"
 
     - name: Locate libraries
@@ -43,11 +43,17 @@ jobs:
           echo "XML2_PREFIX=$(brew --prefix libxml2)"
           echo "XSLT_PREFIX=$(brew --prefix libxslt)"
           echo "SSL_PREFIX=$(brew --prefix openssl@3)"
+          # configure uses AC_LIB_HAVE_LINKFLAGS from gettext's lib-link.m4
+          echo "ACLOCAL_PATH=$(brew --prefix gettext)/share/gettext/m4:$(brew --prefix gettext)/share/aclocal:$(brew --prefix)/share/aclocal"
         } >> "$GITHUB_ENV"
         "$(brew --prefix libpq)/bin/pg_dump" --version
 
     - name: Run bootstrap
-      run: ./bootstrap
+      run: |
+        ls "$(brew --prefix gettext)"/share/gettext/m4/lib-link.m4 "$(brew --prefix gettext)"/share/aclocal/lib-link.m4 2>/dev/null || true
+        ./bootstrap > bootstrap.log 2>&1 || {
+          tail -30 bootstrap.log | sed 's/^/::error::bootstrap: /'; exit 1; }
+        cat bootstrap.log
 
     - name: Run configure
       run: |

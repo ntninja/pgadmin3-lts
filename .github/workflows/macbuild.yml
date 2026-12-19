@@ -147,8 +147,25 @@ jobs:
         mkdir release
         cp dmg/pgAdmin3-arm64.dmg "release/pgadmin3-${TAG}-macos-arm64.dmg"
         ls -l release
+        # The disk image is ad-hoc signed, not notarized: explain the Gatekeeper warning
+        cat > macos-notes.md <<NOTES
+        ### macOS (Apple Silicon)
+
+        \`pgadmin3-${TAG}-macos-arm64.dmg\` is for Apple Silicon Macs (M1 and later) and is not signed with an Apple Developer ID. The first time you open it, macOS warns that it cannot verify the app is free of malware and only offers **Done** or **Move to Trash**. Choose **Done**, then either:
+
+        - open **System Settings → Privacy & Security**, scroll down to Security and click **Open Anyway** next to the pgAdmin3 message (it appears for about an hour after the blocked launch), or
+        - run this in Terminal after copying the app to Applications:
+
+              xattr -dr com.apple.quarantine /Applications/pgAdmin3.app
+
+        This is only needed once per downloaded version.
+        NOTES
+        sed -i 's/^        //' macos-notes.md
+        cat macos-notes.md
 
     - name: Publish release
       uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
       with:
         files: release/*
+        body_path: macos-notes.md
+        append_body: true

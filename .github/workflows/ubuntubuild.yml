@@ -18,7 +18,7 @@ jobs:
       WX_VERSION: "${{ matrix.os == 'ubuntu-22.04' && '3.0' || '3.2' }}"
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
 
     # System setup
     - name: Update package lists
@@ -59,7 +59,7 @@ jobs:
         pushd ..
         for filename in pgadmin3-lts*.{deb,buildinfo,tar.xz};
         do
-          mv "${filename}" "${filename%%_*}_ubuntu-22.04_${filename#*_}"
+          mv "${filename}" "${filename%%_*}_${{ matrix.os }}_${filename#*_}"
         done
         popd
 

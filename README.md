@@ -5,7 +5,7 @@ preserved the last remaining fork of the BigSQL fork of pgadmin3-lts.
 Although a limited amount of maintenance work has occurred, there is no
 active project leadership or commitments to maintain pgadmin-lts
 compatibility with future releases of PostgreSQL.  The master branch is functional
-with PostgreSQL 18.  YMMV.
+with PostgreSQL 19.  YMMV.
 
 Also, this GitHub repo will not vanish.
 
@@ -52,11 +52,11 @@ If you are too lazy to read [INSTALL](./INSTALL) instructions, then try this for
 ```
 # apt-get install libwxgtk3.0-dev wx3.0-headers wxgtk3.0 wx3.0
 
-# apt-get install libssh2-1 libssh2-1-dev libgcrypt20 libgcrypt20-dev libjson-perl libpq-dev #postgresql-18 postgresql-contrib-18 postgresql-client-18
+# apt-get install libssh2-1 libssh2-1-dev libgcrypt20 libgcrypt20-dev libjson-perl libpq-dev #postgresql-19 postgresql-contrib-19 postgresql-client-19
 # systemctl restart postgresql || true
 
 $ bash bootstrap
-$ ./configure --prefix=/opt/pgadmin3bigsql --with-libgcrypt --with-wx-version=3.0  CFLAGS=-fPIC CXXFLAGS=-fPIC #--with-pgsql=/usr/lib/postgresql/18 --without-sphinx-build
+$ ./configure --prefix=/opt/pgadmin3bigsql --with-libgcrypt --with-wx-version=3.0  CFLAGS=-fPIC CXXFLAGS=-fPIC #--with-pgsql=/usr/lib/postgresql/19 --without-sphinx-build
 $ make -j8
 $ sudo make install
 ```
@@ -65,10 +65,10 @@ for Centos/RedHat:
 ------------------------
 ```
 yum install wxGTK3 wxGTK3-devel
-yum install libssh2 libssh2-devel libxml2 libxml2-devel libxslt libxslt-devel openssl-devel #postgresql18 postgresql18-devel postgresql18-libs
+yum install libssh2 libssh2-devel libxml2 libxml2-devel libxslt libxslt-devel openssl-devel #postgresql19 postgresql19-devel postgresql19-libs
 
 $ bash bootstrap
-$ ./configure --prefix=/opt/pgadmin3bigsql --with-wx-version=3.0  CFLAGS=-fPIC CXXFLAGS=-fPIC --with-pgsql=/usr/pgsql-18 --without-sphinx-build
+$ ./configure --prefix=/opt/pgadmin3bigsql --with-wx-version=3.0  CFLAGS=-fPIC CXXFLAGS=-fPIC --with-pgsql=/usr/pgsql-19 --without-sphinx-build
 $ make -j8
 $ sudo make install
 ```

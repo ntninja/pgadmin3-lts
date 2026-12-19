@@ -90,6 +90,9 @@ jobs:
           tail -30 install.log | sed 's/^/::error::install: /'; exit 1; }
         tail -40 install.log
 
+    - name: Sign appbundle
+      run: pkg/mac/sign-bundle.sh pgAdmin3.app
+
     - name: Check appbundle
       run: |
         app=pgAdmin3.app

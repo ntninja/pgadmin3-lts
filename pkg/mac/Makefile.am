@@ -10,6 +10,7 @@
 EXTRA_DIST = \
 	$(srcdir)/complete-bundle.sh \
 	$(srcdir)/create-dmg.sh \
+	$(srcdir)/sign-bundle.sh \
 	$(srcdir)/debug-bundle.sh \
 	$(srcdir)/pgadmin.Info.plist \
 	$(srcdir)/pgadmin.Info.plist.in \

@@ -2,13 +2,12 @@
 #
 # Make an appbundle self-contained: copy every non-system library that the
 # executables in Contents/MacOS and Contents/SharedSupport need into
-# Contents/Frameworks, point them at the copies, and sign the result.
+# Contents/Frameworks and point them at the copies.
 #
 # Requires dylibbundler (brew install dylibbundler).
 #
-# Set CODESIGN_IDENTITY to a Developer ID to sign for distribution; the
-# default ("-") is an ad-hoc signature, which Apple Silicon requires for any
-# executable code to run at all.
+# The bundle is not signed here: "make install" adds data files after this
+# runs. Run sign-bundle.sh once the bundle is complete.
 
 bundle="$1"
 
@@ -52,31 +51,5 @@ done
 # shellcheck disable=SC2086
 dylibbundler -b -of -cd -ns $fix_args $search_args \
 	-d "$fw" -p "@executable_path/../Frameworks/"
-
-# Record the newest macOS version required by any bundled binary, so
-# Finder refuses to launch on an older macOS instead of crashing.
-minos=$(
-	for f in "$bundle"/Contents/MacOS/* "$bundle"/Contents/SharedSupport/* "$fw"/*; do
-		test -f "$f" && file "$f" | grep -q "Mach-O" || continue
-		otool -l "$f" | awk '/LC_BUILD_VERSION/ {b=1} b && $1 == "minos" {print $2; exit}
-		                     /LC_VERSION_MIN_MACOSX/ {v=1} v && $1 == "version" {print $2; exit}'
-	done | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
-)
-if test -n "$minos"; then
-	echo "Minimum macOS version: $minos"
-	/usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $minos" "$bundle/Contents/Info.plist"
-fi
-
-# Rewriting install names invalidated any existing signatures: sign every
-# library and executable, then the bundle itself.
-identity="${CODESIGN_IDENTITY:--}"
-find "$fw" -type f -name "*.dylib" -exec codesign --force --sign "$identity" {} \;
-for exe in "$bundle"/Contents/SharedSupport/*; do
-	if test -f "$exe" && test -x "$exe" && file "$exe" | grep -q "Mach-O"; then
-		codesign --force --sign "$identity" "$exe"
-	fi
-done
-codesign --force --sign "$identity" "$bundle"
-codesign --verify --strict --verbose=2 "$bundle"
 
 echo "App completed: $bundle"

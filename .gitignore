@@ -9,6 +9,7 @@
 *.user
 *.msi
 *.wixobj
+/pkg/win32/obj/
 *.wixpdb
 *.chm
 *.tmp

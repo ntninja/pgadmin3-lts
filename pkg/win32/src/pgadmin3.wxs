@@ -1,5 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+
+<!-- Platform: x86 (default) or x64, passed by Make.bat as -dPLATFORM=... -->
+
+<?ifndef PLATFORM ?>
+    <?define PLATFORM = "x86" ?>
+<?endif?>
+
+<?if $(var.PLATFORM) = "x64" ?>
+    <?define PFILESFOLDER = "ProgramFiles64Folder" ?>
+    <?define NAMESUFFIX = " (64-bit)" ?>
+    <?define EXEDIR = "$(var.BUILDTREE)/pgadmin/x64/Release" ?>
+    <?define WXDLLSUFFIX = "vc$(var.PLATFORM_TOOLSET_VERSION)_x64" ?>
+    <?define SSLSUFFIX = "-3-x64" ?>
+<?else?>
+    <?define PFILESFOLDER = "ProgramFilesFolder" ?>
+    <?define NAMESUFFIX = "" ?>
+    <?define EXEDIR = "$(var.BUILDTREE)/pgadmin/Release" ?>
+    <?define WXDLLSUFFIX = "vc$(var.PLATFORM_TOOLSET_VERSION)" ?>
+    <?define SSLSUFFIX = "-1_1" ?>
+<?endif?>
+<?define WXLIBDIR = "$(var.WXDIR)/lib/$(var.WXDLLSUFFIX)_dll" ?>
   
 <!-- Product details -->
 
@@ -7,7 +28,7 @@
         Manufacturer="$(var.APPVENDOR)"
         Id="{8810DE7E-AE2D-4F73-8E2C-B28AAD834712}"
         UpgradeCode="{CB8662F8-D059-4B7D-A1D6-50CCDC09092D}"
-        Name="$(var.APPNAME) $(var.APPVERSION)" 
+        Name="$(var.APPNAME) $(var.APPVERSION)$(var.NAMESUFFIX)" 
         Version="$(var.APPVERSION)" 
         Language="1033">
 
@@ -25,34 +46,46 @@
 <!-- Directories -->
 
         <Directory Id="TARGETDIR" Name="SourceDir">
-            <Directory Id="ProgramFilesFolder" Name="PFiles">
+            <Directory Id="$(var.PFILESFOLDER)" Name="PFiles">
                 <Directory Id="BASEDIR" Name="$(var.APPNAME)">
                     <Directory Id="VersionDir" Name="$(var.APPVERSION)">
 
                         <Component Id="core_libs" Guid="{3CF23B03-AE55-4FAB-B03B-7F8454F8802F}">
-                            <File Id="core_libs.libcrypto_1_1.dll" Name="libcrypto-1_1.dll" DiskId="1" Source="$(var.PGDIR)/bin/libcrypto-1_1.dll" />
+                            <File Id="core_libs.libcrypto.dll" Name="libcrypto$(var.SSLSUFFIX).dll" DiskId="1" Source="$(var.PGDIR)/bin/libcrypto$(var.SSLSUFFIX).dll" />
                             <File Id="core_libs.libintl_8.dll" Name="libintl-8.dll" DiskId="1" Source="$(var.PGDIR)/bin/libintl-8.dll" />
                             <File Id="core_libs.libpq.dll" Name="libpq.dll" DiskId="1" Source="$(var.PGDIR)/bin/libpq.dll" />
                             <File Id="core_libs.libxml2.dll" Name="libxml2.dll" DiskId="1" Source="$(var.PGDIR)/bin/libxml2.dll" />
                             <File Id="core_libs.libxslt.dll" Name="libxslt.dll" DiskId="1" Source="$(var.PGDIR)/bin/libxslt.dll" />
-                            <File Id="core_libs.libssl_1_1.dll" Name="libssl-1_1.dll" DiskId="1" Source="$(var.PGDIR)/bin/libssl-1_1.dll" />
+                            <File Id="core_libs.libssl.dll" Name="libssl$(var.SSLSUFFIX).dll" DiskId="1" Source="$(var.PGDIR)/bin/libssl$(var.SSLSUFFIX).dll" />
                             <File Id="core_libs.libssh2.dll" Name="libssh2.dll" DiskId="1" Source="$(var.LIBSSH2DIR)/bin/libssh2.dll" />
                             <File Id="core_libs.libiconv_2.dll" Name="libiconv-2.dll" DiskId="1" Source="$(var.PGDIR)/bin/libiconv-2.dll" />
-                            <File Id="core_libs.wxbase30u_net_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxbase30u_net_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxbase30u_net_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
-                            <File Id="core_libs.wxbase30u_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxbase30u_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxbase30u_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
-                            <File Id="core_libs.wxbase30u_xml_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxbase30u_xml_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxbase30u_xml_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
-                            <File Id="core_libs.wxmsw30u_adv_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxmsw30u_adv_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxmsw30u_adv_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
-                            <File Id="core_libs.wxmsw30u_aui_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxmsw30u_aui_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxmsw30u_aui_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
-                            <File Id="core_libs.wxmsw30u_core_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxmsw30u_core_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxmsw30u_core_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
-                            <File Id="core_libs.wxmsw30u_html_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxmsw30u_html_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxmsw30u_html_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
-                            <File Id="core_libs.wxmsw30u_stc_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxmsw30u_stc_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxmsw30u_stc_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
-                            <File Id="core_libs.wxmsw30u_xrc_vc$(var.PLATFORM_TOOLSET_VERSION).dll" Name="wxmsw30u_xrc_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DiskId="1" Source="$(var.WXDIR)/lib/vc$(var.PLATFORM_TOOLSET_VERSION)_dll/wxmsw30u_xrc_vc$(var.PLATFORM_TOOLSET_VERSION).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxbase30u_net_$(var.WXDLLSUFFIX).dll" Name="wxbase30u_net_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxbase30u_net_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxbase30u_$(var.WXDLLSUFFIX).dll" Name="wxbase30u_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxbase30u_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxbase30u_xml_$(var.WXDLLSUFFIX).dll" Name="wxbase30u_xml_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxbase30u_xml_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxmsw30u_adv_$(var.WXDLLSUFFIX).dll" Name="wxmsw30u_adv_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxmsw30u_adv_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxmsw30u_aui_$(var.WXDLLSUFFIX).dll" Name="wxmsw30u_aui_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxmsw30u_aui_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxmsw30u_core_$(var.WXDLLSUFFIX).dll" Name="wxmsw30u_core_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxmsw30u_core_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxmsw30u_html_$(var.WXDLLSUFFIX).dll" Name="wxmsw30u_html_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxmsw30u_html_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxmsw30u_stc_$(var.WXDLLSUFFIX).dll" Name="wxmsw30u_stc_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxmsw30u_stc_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+                            <File Id="core_libs.wxmsw30u_xrc_$(var.WXDLLSUFFIX).dll" Name="wxmsw30u_xrc_$(var.WXDLLSUFFIX).dll" DiskId="1" Source="$(var.WXLIBDIR)/wxmsw30u_xrc_$(var.WXDLLSUFFIX).dll" DefaultLanguage="0" />
+<?if $(var.PLATFORM) = "x64" ?>
+                            <File Id="core_libs.zlib1.dll" Name="zlib1.dll" DiskId="1" Source="$(var.PGDIR)/bin/zlib1.dll" />
+<?endif?>
                         </Component>
 
+<?if $(var.PLATFORM) = "x64" ?>
+                        <!-- App-local Visual C++ runtime (merge modules are deprecated) -->
+                        <Component Id="crt_libs" Guid="{6F3E2C1A-7B54-4D8E-9A21-3C5B7E9F0D41}">
+                            <File Id="crt_libs.msvcp140.dll" Name="msvcp140.dll" DiskId="1" Source="$(var.CRTDIR)/msvcp140.dll" />
+                            <File Id="crt_libs.vcruntime140.dll" Name="vcruntime140.dll" DiskId="1" Source="$(var.CRTDIR)/vcruntime140.dll" />
+                            <File Id="crt_libs.vcruntime140_1.dll" Name="vcruntime140_1.dll" DiskId="1" Source="$(var.CRTDIR)/vcruntime140_1.dll" />
+                        </Component>
+<?else?>
                         <Merge Id="CRT" Language="0" SourceFile="$(var.VC_TOOLS_REDIST_INSTALL_DIR)\MergeModules\Microsoft_VC$(var.PLATFORM_TOOLSET_VERSION)_CRT_x86.msm" DiskId="1" />
+<?endif?>
 
                         <Component Id="pgadmin_exes" Guid="{5EA77DAF-4AD7-4F9F-AC4B-C21B5299E8F8}">
-                            <File Id="pgadmin_exes.pgadmin3.exe" Name="pgadmin3.exe" DiskId="1" Source="$(var.BUILDTREE)/pgadmin/Release/pgAdmin3.exe" KeyPath="yes" />
+                            <File Id="pgadmin_exes.pgadmin3.exe" Name="pgadmin3.exe" DiskId="1" Source="$(var.EXEDIR)/pgAdmin3.exe" KeyPath="yes" />
                             <Shortcut Id="pgadmin_exes.pgadmin3.exe" Directory="SMDir" Name="$(var.APPNAME)" Description="$(var.APPNAME) - $(var.APPCOMMENTS)" Show="normal" Advertise="yes" Icon="pgadmin3.ico" >
 <?if $(var.BRANDED) = 1 ?>
                                 <Icon Id="pgadmin3.ico" SourceFile="$(var.BRANDINGDIR)/icon.ico" />
@@ -92,11 +125,15 @@
                         <Directory Id="DocsDir" Name="Docs">
                             <Directory Id="en_usDocsDir" Name="en_US">
                                 <Component Id="en_us_docs" Guid="{0F3F0194-3BD0-4D3B-A47D-FCF0A9D20FAD}">
+<?ifdef HAVE_CHM ?>
                                     <File Id="en_us_docs.pgadmin3.chm" Name="pgadmin3.chm" DiskId="1" Source="$(var.BUILDTREE)/docs/en_US/_build/htmlhelp/pgadmin3.chm" KeyPath="yes" />
                                     <Shortcut Id="en_us_docs.pgadmin3.chm" Directory="SMDir" Name="Documentation (English)" Description="pgAdmin documentation (English)" Show="normal" Advertise="yes" Icon="en_us_help.ico">
                                         <Icon Id="en_us_help.ico" SourceFile="Resources/help.ico" />
                                     </Shortcut>
                                     <File Id="en_us_docs.pgadmin3.css" Name="pgadmin3.css" DiskId="1" Source="$(var.BUILDTREE)/docs/en_US/pgadmin3.css" />
+<?else?>
+                                    <File Id="en_us_docs.pgadmin3.css" Name="pgadmin3.css" DiskId="1" Source="$(var.BUILDTREE)/docs/en_US/pgadmin3.css" KeyPath="yes" />
+<?endif?>
                                 </Component>
                                     
                                 <Directory Id="en_usHintsDir" Name="Hints">
@@ -324,7 +361,12 @@
                             <File Id="postgresql_exes.pg_dump.exe" Name="pg_dump.exe" DiskId="1" Source="$(var.PGDIR)/bin/pg_dump.exe" />
                             <File Id="postgresql_exes.pg_dumpall.exe" Name="pg_dumpall.exe" DiskId="1" Source="$(var.PGDIR)/bin/pg_dumpall.exe" />
                             <File Id="postgresql_exes.pg_restore.exe" Name="pg_restore.exe" DiskId="1" Source="$(var.PGDIR)/bin/pg_restore.exe" />
+<?if $(var.PLATFORM) = "x64" ?>
+                            <File Id="postgresql_exes.liblz4.dll" Name="liblz4.dll" DiskId="1" Source="$(var.PGDIR)/bin/liblz4.dll" />
+                            <File Id="postgresql_exes.libzstd.dll" Name="libzstd.dll" DiskId="1" Source="$(var.PGDIR)/bin/libzstd.dll" />
+<?else?>
                             <File Id="postgresql_exes.zlib1.dll" Name="zlib1.dll" DiskId="1" Source="$(var.PGDIR)/bin/zlib1.dll" />
+<?endif?>
                         </Component>
 
                         <Directory Id="i18nDir" Name="i18n">
@@ -342,7 +384,7 @@
                 </Directory>
             </Directory>
             <Directory Id="ProgramMenuFolder" Name="." SourceName="Programs">
-                <Directory Id="SMDir" Name="$(var.APPNAME) $(var.APPVERSION)">
+                <Directory Id="SMDir" Name="$(var.APPNAME) $(var.APPVERSION)$(var.NAMESUFFIX)">
                     <Component Id="smdir" Guid="{DA66B216-9098-485F-B7DF-68437019F51C}">
                         <RegistryValue KeyPath="yes" Type="string" Root="HKCU" Key="Software\$(var.APPNAME)\SMDir Created" Value="y" />
                         <RemoveFolder Id="SMDir" On="uninstall" />
@@ -357,7 +399,11 @@
 
             <Feature Id="pgadmin3" Title="$(var.APPNAME)" Description="The $(var.APPNAME) management and administration console." Display="expand" Level="1">
                 <ComponentRef Id="core_libs" />
+<?if $(var.PLATFORM) = "x64" ?>
+                <ComponentRef Id="crt_libs" />
+<?else?>
                 <MergeRef Id="CRT" />
+<?endif?>
                 <ComponentRef Id="pgadmin_exes" />
                 <ComponentRef Id="inis" />
                 <ComponentRef Id="plugins.d" />

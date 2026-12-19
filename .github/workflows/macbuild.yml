@@ -103,12 +103,16 @@ jobs:
           fi
         done
         test $bad = 0
-        ls "$app/Contents/Frameworks" | sed 's/^/::notice::bundled: /'
+        echo "::notice::bundled: $(ls "$app/Contents/Frameworks" | tr '\n' ' ')"
         # The bundled PostgreSQL tools must run from the bundle alone
         for t in pg_dump pg_dumpall pg_restore psql; do
-          "$app/Contents/SharedSupport/$t" --version
+          out="$("$app/Contents/SharedSupport/$t" --version 2>&1)" && echo "::notice::$out" || {
+            echo "$out" | head -5 | sed "s/^/::error::$t: /"
+            otool -L "$app/Contents/SharedSupport/$t" | sed "s/^/::error::$t links: /"; bad=1; }
         done
-        codesign --verify --deep --strict --verbose=2 "$app"
+        out="$(codesign --verify --deep --strict --verbose=2 "$app" 2>&1)" || {
+          echo "$out" | tail -8 | sed 's/^/::error::codesign: /'; bad=1; }
+        test $bad = 0
         /usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist"
         du -sh "$app"
 

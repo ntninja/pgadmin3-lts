@@ -226,7 +226,7 @@ jobs:
 
     - name: Build x64 installer
       if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' }}
-      working-directory: ${{env.GITHUB_WORKSPACE}}\pkg\win32
+      working-directory: pkg\win32
       shell: cmd
       # Make.bat does not set an exit code on failure, so check for the package
       run: |

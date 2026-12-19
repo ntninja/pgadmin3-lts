@@ -15,6 +15,22 @@ jobs:
       fail-fast: false
       matrix:
         build_conf: [Release, Debug]
+        platform: [Win32, x64]
+        include:
+          # 32-bit: EnterpriseDB stopped publishing 32-bit binaries after PostgreSQL 10
+          - platform: Win32
+            wx_suffix: vc142
+            wx_libdir: vc142_dll
+            cmake_arch: Win32
+            pg_zip: postgresql-10.19-1-windows-binaries.zip
+            out_dir: pgadmin/Release
+          # 64-bit: current libpq, OpenSSL 3 and PostgreSQL utilities
+          - platform: x64
+            wx_suffix: vc142_x64
+            wx_libdir: vc142_x64_dll
+            cmake_arch: x64
+            pg_zip: postgresql-19.0-1-windows-x64-binaries.zip
+            out_dir: pgadmin/x64/Release
 
     steps:
     - uses: actions/checkout@v7
@@ -30,7 +46,7 @@ jobs:
         echo LIBSSH2DIR=%GITHUB_WORKSPACE%\libssh2-dll>> %GITHUB_ENV%
 
     - name: Install sphinx
-      if: ${{ matrix.build_conf == 'Release' }}
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
       shell: cmd
       run: pip install Sphinx
 
@@ -42,7 +58,7 @@ jobs:
         7z.exe x libssh2.zip -o${{env.LIBSSH2DIR}}\..
 
     - name: Download and unpack wxWidgets headers
-      if: ${{ matrix.build_conf != 'Release' }}
+      if: ${{ matrix.build_conf != 'Release' || matrix.platform != 'Win32' }}
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
       run: |
@@ -50,7 +66,7 @@ jobs:
         7z.exe x -aoa wxWidgets-headers.7z -o${{env.WXWIN}}
 
     - name: Download and unpack wxWidgets source
-      if: ${{ matrix.build_conf == 'Release' }}
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
       run: |
@@ -61,7 +77,7 @@ jobs:
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
       run: |
-        Invoke-WebRequest -Uri "https://github.com/wxWidgets/wxWidgets/releases/download/v3.0.5/wxMSW-3.0.5_vc142_Dev.7z" -OutFile wxWidgets-devel.7z
+        Invoke-WebRequest -Uri "https://github.com/wxWidgets/wxWidgets/releases/download/v3.0.5/wxMSW-3.0.5_${{matrix.wx_suffix}}_Dev.7z" -OutFile wxWidgets-devel.7z
         7z.exe x -aoa wxWidgets-devel.7z -o${{env.WXWIN}}
 
     - name: Download and unpack wxWidgets release libraries
@@ -69,18 +85,18 @@ jobs:
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
       run: |
-        Invoke-WebRequest -Uri "https://github.com/wxWidgets/wxWidgets/releases/download/v3.0.5/wxMSW-3.0.5_vc142_ReleaseDLL.7z" -OutFile wxWidgets-libraries.7z
+        Invoke-WebRequest -Uri "https://github.com/wxWidgets/wxWidgets/releases/download/v3.0.5/wxMSW-3.0.5_${{matrix.wx_suffix}}_ReleaseDLL.7z" -OutFile wxWidgets-libraries.7z
         7z.exe x -aoa wxWidgets-libraries.7z -o${{env.WXWIN}}
 
     - name: Download and unpack PostgreSQL
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
       run: |
-        Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/postgresql-10.19-1-windows-binaries.zip?ls=Crossover&type=Crossover" -OutFile postgres-binaries.zip
+        Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/${{matrix.pg_zip}}" -OutFile postgres-binaries.zip
         7z.exe x postgres-binaries.zip -o${{env.PGDIR}}\..
 
     - name: Set up Visual Studio shell
-      if: ${{ matrix.build_conf == 'Release' }}
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
       uses: egor-tensin/vs-shell@v2
       with:
         arch: x86
@@ -90,11 +106,11 @@ jobs:
       shell: cmd
       run: |
         md libssh2-build && cd libssh2-build
-        cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCRYPTO_BACKEND=WinCNG -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=%LIBSSH2DIR% -DCMAKE_BUILD_TYPE=Release -A Win32 ..\libssh2-libssh2-1.10.0
-        cmake --build . --target install
+        cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCRYPTO_BACKEND=WinCNG -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=%LIBSSH2DIR% -DCMAKE_BUILD_TYPE=Release -A ${{matrix.cmake_arch}} ..\libssh2-libssh2-1.10.0
+        cmake --build . --config Release --target install
 
     - name: Build hhp2cached
-      if: ${{ matrix.build_conf == 'Release' }}
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
       working-directory: ${{env.WXWIN}}\utils\hhp2cached
       shell: cmd
       run: |
@@ -104,13 +120,11 @@ jobs:
 
     - name: Build
       working-directory: ${{env.GITHUB_WORKSPACE}}
-      # Add additional options to the MSBuild command line here (like platform or verbosity level).
-      # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference
       # Build only the pgAdmin3 project, skip the Installer which requires VC++ merge modules
-      run: msbuild /m /p:Configuration=${{matrix.build_conf}} /t:pgAdmin3 ${{env.SOLUTION_FILE_PATH}}
+      run: msbuild /m /p:Configuration=${{matrix.build_conf}} /p:Platform=${{matrix.platform}} /t:pgAdmin3 ${{env.SOLUTION_FILE_PATH}}
 
     - name: Upload pgAdmin3.exe
-      if: ${{ matrix.build_conf == 'Release' }}
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
       uses: actions/upload-artifact@v7
       with:
         name: pgAdmin3-${{matrix.build_conf}}
@@ -119,8 +133,43 @@ jobs:
           pgadmin/Release/*.dll
 
     - name: Upload Installer
-      if: ${{ matrix.build_conf == 'Release' }}
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
       uses: actions/upload-artifact@v7
       with:
         name: pgAdmin3-Installer-${{matrix.build_conf}}
         path: pkg/win32/pgadmin3.msi
+        if-no-files-found: ignore
+
+    # Assemble a self-contained, runnable folder: pgAdmin3, its runtime DLLs and
+    # the PostgreSQL utilities used for backup/restore.
+    - name: Stage portable x64 build
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' }}
+      working-directory: ${{env.GITHUB_WORKSPACE}}
+      shell: pwsh
+      run: |
+        $dist = "dist\pgAdmin3"
+        New-Item -ItemType Directory -Force -Path $dist | Out-Null
+        Copy-Item "${{matrix.out_dir}}\pgAdmin3.exe" $dist
+        # wxWidgets release DLLs only (the debug ones are named wx*30ud_*)
+        Get-ChildItem "$env:WXWIN\lib\${{matrix.wx_libdir}}\*.dll" | Where-Object { $_.Name -notmatch '30ud_' } | Copy-Item -Destination $dist
+        # PostgreSQL runtime DLLs (libpq, OpenSSL, compression, ICU, ...) but not EDB's own wxWidgets build
+        Get-ChildItem "$env:PGDIR\bin\*.dll" | Where-Object { $_.Name -notlike 'wx*' } | Copy-Item -Destination $dist
+        foreach ($exe in 'pg_dump.exe', 'pg_dumpall.exe', 'pg_restore.exe', 'psql.exe') { Copy-Item "$env:PGDIR\bin\$exe" $dist }
+        Copy-Item "$env:LIBSSH2DIR\bin\libssh2.dll" $dist
+        # Same non-binary files the installer ships
+        Copy-Item pgadmin\settings.ini $dist
+        New-Item -ItemType Directory -Force -Path "$dist\plugins.d" | Out-Null
+        Copy-Item plugins.d\plugins.ini "$dist\plugins.d"
+        Get-ChildItem docs -Directory | Where-Object { Test-Path "$($_.FullName)\hints" } | ForEach-Object {
+          New-Item -ItemType Directory -Force -Path "$dist\docs\$($_.Name)" | Out-Null
+          Copy-Item "$($_.FullName)\hints" "$dist\docs\$($_.Name)\hints" -Recurse
+          if (Test-Path "$($_.FullName)\pgadmin3.css") { Copy-Item "$($_.FullName)\pgadmin3.css" "$dist\docs\$($_.Name)" }
+        }
+        Get-ChildItem $dist | Select-Object Name, Length | Format-Table -AutoSize
+
+    - name: Upload portable x64 build
+      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: pgAdmin3-x64-${{matrix.build_conf}}
+        path: dist/pgAdmin3

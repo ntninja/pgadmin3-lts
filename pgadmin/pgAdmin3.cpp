@@ -1041,6 +1041,16 @@ void pgAdmin3::InitXtraPaths()
 #ifdef __WXMSW__
 		path.Add(wxT("C:\\PostgresPlus\\8.3\\bin"));
 
+		// Modern installers use a major-version-only directory (10 and later);
+		// look for the newest first, as newer pg_dump can dump older servers.
+		for (int major = SERVER_MAX_VERSION_N >> 8; major >= 10; major--)
+		{
+			if (!programFiles.IsEmpty())
+				path.Add(programFiles + wxString::Format(wxT("\\PostgreSQL\\%d\\bin"), major));
+			if (!programFilesX86.IsEmpty())
+				path.Add(programFilesX86 + wxString::Format(wxT("\\PostgreSQL\\%d\\bin"), major));
+		}
+
 		if (!programFiles.IsEmpty())
 		{
 			path.Add(programFiles + wxT("\\PostgreSQL\\9.5\\bin"));
@@ -1070,6 +1080,8 @@ void pgAdmin3::InitXtraPaths()
 		wxFileName tmp = path.FindValidPath(wxT("pg_dump.exe"));
 #else
 		// Mac paths
+		for (int major = SERVER_MAX_VERSION_N >> 8; major >= 10; major--)
+			path.Add(wxString::Format(wxT("/Library/PostgreSQL/%d/bin"), major));
 		path.Add(wxT("/Library/PostgreSQL/9.5/bin"));
 		path.Add(wxT("/Library/PostgreSQL/9.4/bin"));
 		path.Add(wxT("/Library/PostgreSQL/9.3/bin"));
@@ -1081,6 +1093,8 @@ void pgAdmin3::InitXtraPaths()
 		path.Add(wxT("/Library/PostgresPlus/8.4SS/bin"));
 
 		// Generic Unix paths
+		for (int major = SERVER_MAX_VERSION_N >> 8; major >= 10; major--)
+			path.Add(wxString::Format(wxT("/opt/PostgreSQL/%d/bin"), major));
 		path.Add(wxT("/opt/PostgreSQL/9.5/bin"));
 		path.Add(wxT("/opt/PostgreSQL/9.4/bin"));
 		path.Add(wxT("/opt/PostgreSQL/9.3/bin"));

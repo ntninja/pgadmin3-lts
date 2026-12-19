@@ -18,7 +18,7 @@ jobs:
       WX_VERSION: "${{ matrix.os == 'ubuntu-22.04' && '3.0' || '3.2' }}"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     # System setup
     - name: Update package lists
@@ -65,7 +65,7 @@ jobs:
 
     # Publish Debian packages if tagged
     - name: Release
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@v3
       if: matrix.build_conf == 'Release' && github.ref_type == 'tag'
       with:
         files: |

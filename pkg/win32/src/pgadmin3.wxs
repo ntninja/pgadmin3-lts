@@ -20,16 +20,20 @@
     <?define WXDLLSUFFIX = "vc$(var.PLATFORM_TOOLSET_VERSION)" ?>
     <?define SSLSUFFIX = "-1_1" ?>
 <?endif?>
+<!-- Full version (1.23.4.0) from version.h, passed by Make.bat; APPVERSION is the 1.23 series -->
+<?ifndef PRODUCTVERSION ?>
+    <?define PRODUCTVERSION = "$(var.APPVERSION)" ?>
+<?endif?>
 <?define WXLIBDIR = "$(var.WXDIR)/lib/$(var.WXDLLSUFFIX)_dll" ?>
   
 <!-- Product details -->
 
     <Product
         Manufacturer="$(var.APPVENDOR)"
-        Id="{8810DE7E-AE2D-4F73-8E2C-B28AAD834712}"
+        Id="*"
         UpgradeCode="{CB8662F8-D059-4B7D-A1D6-50CCDC09092D}"
         Name="$(var.APPNAME) $(var.APPVERSION)$(var.NAMESUFFIX)" 
-        Version="$(var.APPVERSION)" 
+        Version="$(var.PRODUCTVERSION)" 
         Language="1033">
 
 <!-- Package details -->
@@ -42,6 +46,10 @@
             Languages="1033" 
             Compressed="yes" 
             SummaryCodepage="1252" />
+
+<!-- A new ProductCode each build: a newer version replaces the installed one -->
+
+        <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
         
 <!-- Directories -->
 

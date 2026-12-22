@@ -4,16 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-pgAdmin3 LTS is a maintenance fork of pgAdmin3, a GUI administration and development platform for PostgreSQL. This codebase is written in C++ using wxWidgets for the UI framework. While pgAdmin3 has been superseded by pgAdmin4, this fork exists to preserve the codebase and provide compatibility with modern PostgreSQL versions (currently supports up to PostgreSQL 18).
+pgAdmin3 LTS is a maintenance fork of pgAdmin3, a GUI administration and development platform for PostgreSQL. This codebase is written in C++ using wxWidgets for the UI framework. While pgAdmin3 has been superseded by pgAdmin4, this fork exists to preserve the codebase and provide compatibility with modern PostgreSQL versions (currently supports up to PostgreSQL 19).
 
-**Important**: This is a maintenance-only project with no active leadership or commitments to maintain future PostgreSQL compatibility. No binaries are provided; users must build from source.
+**Important**: This is a maintenance-only project with no active leadership or commitments to maintain future PostgreSQL compatibility. Upstream provides no binaries. This fork's GitHub releases ship builds from CI: a Windows x64 MSI and portable zip, Debian packages for Ubuntu 22.04 and 24.04, and a macOS arm64 disk image.
 
 ## Build System
 
 ### Prerequisites
 - **Linux/Unix**: wxGTK 2.8.x or 3.0.x, libxml2 2.6.18+, libxslt 1.1.x+, libssh2 1.10.0+, PostgreSQL 10.x+, GNU automake 1.9+, GNU autoconf 2.59+, GNU gcc 3.4+
-- **Windows**: Microsoft Visual C++ 2019, Windows 10 Platform SDK, WiX toolset v3, wxMSW 3.0.5+, libssh2 1.10.0+, PostgreSQL 10.19+
-- **Mac OS X**: XCode 2.0+, wxMac 2.8.x, libxml2 2.6.18+, libxslt 1.1.x+, libssh2 1.10.0+, PostgreSQL 10.x+
+- **Windows (x64 only)**: Microsoft Visual C++ 2019 (v142), Windows 10 Platform SDK, WiX toolset v3, wxMSW 3.0.5+ (`vc142_x64` binaries), libssh2 1.10.0+, PostgreSQL 64-bit binaries (CI uses 19.0)
+- **macOS (arm64)**: Xcode command line tools, Homebrew `wxwidgets@3.2` (or `wxwidgets`), `libpq`, `libssh2`, `libxml2`, `libxslt`, `openssl@3`, `gettext`, `autoconf`, `automake`, `pkgconf`, `dylibbundler`
 
 ### Building on Linux/Unix
 
@@ -48,18 +48,33 @@ sudo make install
 
 ### Building on Windows
 
-- Set environment variables: `%WXWIN%` (wxMSW location), `%PGDIR%` (PostgreSQL location), `%LIBSSH2DIR%` (libssh2 location)
-- Open `pgAdmin3.sln` in Visual Studio and build the required targets
-- Copy prerequisite DLLs to the executable directory
+Only 64-bit is built and released. EnterpriseDB's 32-bit Windows binaries stop at PostgreSQL 10, whose pg_dump cannot back up newer servers. The solution still has its Win32 configurations, but CI no longer builds them.
 
-### Building on Mac OS X
+- Set environment variables: `%WXWIN%` (wxMSW location), `%PGDIR%` (PostgreSQL x64 location), `%LIBSSH2DIR%` (libssh2 x64 location)
+- Open `pgAdmin3.sln` in Visual Studio and build the `x64` platform; the output goes to `pgadmin/x64/Release`
+- Copy prerequisite DLLs to the executable directory (wx `*_vc142_x64.dll`, `libpq.dll`, `libssl-3-x64.dll`, `libcrypto-3-x64.dll`, `libssh2.dll` and the VC++ runtime)
+- Installer: `cd pkg\win32` then `Make.bat 1.23 142 "<VCToolsRedistInstallDir>" x64`, which writes `pgadmin3-x64.msi`
+
+### Building on macOS
+
+Apple Silicon (arm64) with Homebrew dependencies; `.github/workflows/macbuild.yml` is the reference build.
 
 ```bash
-bash bootstrap
-./configure --enable-appbundle
+# autoconf needs gettext's lib-link.m4; AUTOPOINT=true stops autopoint overwriting config/config.rpath
+export ACLOCAL_PATH="$(brew --prefix gettext)/share/gettext/m4:$(brew --prefix)/share/aclocal"
+AUTOPOINT=true ./bootstrap
+./configure --enable-appbundle --enable-databasedesigner \
+    --with-wx="$(brew --prefix wxwidgets@3.2)" --with-wx-version=3.2 \
+    --with-pgsql="$(brew --prefix libpq)" --with-libxml2="$(brew --prefix libxml2)" \
+    --with-libxslt="$(brew --prefix libxslt)" --with-libssl-prefix="$(brew --prefix openssl@3)" \
+    CPPFLAGS="-I$(brew --prefix)/include" LDFLAGS="-L$(brew --prefix)/lib"
 make all
-make install
+make install                 # builds pgAdmin3.app, bundling dylibs via pkg/mac/complete-bundle.sh
+pkg/mac/sign-bundle.sh pgAdmin3.app     # ad-hoc signs (CODESIGN_IDENTITY to use a real one), after make install
+pkg/mac/create-dmg.sh pgAdmin3-arm64.dmg pgAdmin3.app
 ```
+
+`make xrc` runs `wxrc` from PATH; Homebrew may only install it as `wxrc-3.2`. The app is ad-hoc signed, not notarized, so macOS 15+ blocks it on first launch until it is allowed in System Settings → Privacy & Security (or the quarantine attribute is removed).
 
 Use `pkg/mac/debug-bundle.sh` to create a development appbundle (`pgAdmin3-debug.app`) that doesn't need rebuilding on each compilation.
 
@@ -156,13 +171,14 @@ See `frmGrantWizard` or `frmEditGrid` as simple examples.
 
 ## PostgreSQL Version Compatibility
 
-Recent changes adapted the code for PostgreSQL internal changes through version 18:
+Recent changes adapted the code for PostgreSQL internal changes through version 19:
 
 - **No more `relhasoids`** in `pg_class`
 - **Sequence changes** (PG 11+): No more `cache_value`, `is_cycled`, `is_called` in sequence objects
 - **No more `adsrc`** in `pg_attrdef`: Use `pg_catalog.pg_get_expr(adbin, adrelid)` instead
 - **Declarative Table Partitioning**: Full DDL support
 - **No more `datlastsysoid`** in `pg_database`
+- **`pg_available_extensions()` gained a `location` column** (PG 19): join the `pg_available_extensions` view rather than renaming the function's columns positionally
 
 When adding support for new PostgreSQL versions, check `pgadmin/utils/pgfeatures.h` for version detection and feature flags.
 
@@ -191,6 +207,18 @@ The Windows build uses MSBuild with:
 - Resource file: `pgAdmin3.rc`
 
 Dependencies are managed through environment variables (`%WXWIN%`, `%PGDIR%`, `%LIBSSH2DIR%`).
+
+### CI/CD Considerations
+
+The MSBuild workflow (`.github/workflows/msbuild.yml`) builds x64 Release and Debug. It builds only the `pgAdmin3` project target, not the entire solution, because the solution's Installer project expects Visual C++ merge modules that CI does not have:
+
+```
+msbuild /m /p:Configuration=Release /p:Platform=x64 /t:pgAdmin3 pgAdmin3.sln
+```
+
+The x64 Release job then stages a portable folder and builds the MSI with `pkg\win32\Make.bat ... x64`, which ships the VC++ runtime app-locally instead of using merge modules. The MSI takes its version from `VERSION_NUM` in `pgadmin/include/version.h` and replaces an older installed version.
+
+Pushing a tag (such as `v1.23.4`) runs the release jobs: Windows (x64 MSI and portable zip), Ubuntu (Debian packages) and macOS (arm64 disk image) attach their files to the GitHub release.
 
 ## Image Resources
 

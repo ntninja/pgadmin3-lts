@@ -133,7 +133,7 @@ jobs:
       if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
       uses: actions/upload-artifact@v7
       with:
-        name: pgAdmin3-${{matrix.build_conf}}
+        name: pgAdmin3-Win32-${{matrix.build_conf}}
         path: |
           pgadmin/Release/pgAdmin3.exe
           pgadmin/Release/*.dll
@@ -142,7 +142,7 @@ jobs:
       if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
       uses: actions/upload-artifact@v7
       with:
-        name: pgAdmin3-Installer-${{matrix.build_conf}}
+        name: pgAdmin3-Win32-Installer-${{matrix.build_conf}}
         path: pkg/win32/pgadmin3.msi
         if-no-files-found: ignore
 

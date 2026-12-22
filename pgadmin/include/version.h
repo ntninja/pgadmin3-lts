@@ -14,9 +14,9 @@
 #define VERSION_H
 
 // Application Versions
-#define VERSION_STR     wxT("1.23.3")
-#define VERSION_NUM     1,23,3,0
-#define VERSION_PACKAGE 1.23.3
+#define VERSION_STR     wxT("1.23.4")
+#define VERSION_NUM     1,23,4,0
+#define VERSION_PACKAGE 1.23.4
 
 #define PRERELEASE 0
 // #define BUILD "..."

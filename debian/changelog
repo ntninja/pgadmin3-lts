@@ -1,3 +1,10 @@
+pgadmin3-lts (1.23.4) unstable; urgency=medium
+
+  * Restore the expanding controls in dialog layouts, which had lost their
+    sizing and positions.
+
+ -- Nicolas Ross <nicolas@cybercat.ca>  Mon, 21 Dec 2026 12:00:00 -0500
+
 pgadmin3-lts (1.23.3) unstable; urgency=medium
 
   * PostgreSQL 19 support; regenerate the keyword list, which fixes quoting

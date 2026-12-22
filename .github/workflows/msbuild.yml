@@ -19,16 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         build_conf: [Release, Debug]
-        platform: [Win32, x64]
+        # 64-bit only: 32-bit Windows binaries of PostgreSQL stopped at version 10,
+        # whose pg_dump cannot back up newer servers
+        platform: [x64]
         include:
-          # 32-bit: EnterpriseDB stopped publishing 32-bit binaries after PostgreSQL 10
-          - platform: Win32
-            wx_suffix: vc142
-            wx_libdir: vc142_dll
-            cmake_arch: Win32
-            pg_zip: postgresql-10.19-1-windows-binaries.zip
-            out_dir: pgadmin/Release
-          # 64-bit: current libpq, OpenSSL 3 and PostgreSQL utilities
           - platform: x64
             wx_suffix: vc142_x64
             wx_libdir: vc142_x64_dll
@@ -51,11 +45,6 @@ jobs:
         echo PGDIR=%GITHUB_WORKSPACE%\postgres-binaries\pgsql>> %GITHUB_ENV%
         echo LIBSSH2DIR=%GITHUB_WORKSPACE%\libssh2-dll>> %GITHUB_ENV%
 
-    - name: Install sphinx
-      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
-      shell: cmd
-      run: pip install Sphinx
-
     - name: Download and unpack libssh2 source
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
@@ -64,20 +53,11 @@ jobs:
         7z.exe x libssh2.zip -o${{env.LIBSSH2DIR}}\..
 
     - name: Download and unpack wxWidgets headers
-      if: ${{ matrix.build_conf != 'Release' || matrix.platform != 'Win32' }}
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
       run: |
         Invoke-WebRequest -Uri "https://github.com/wxWidgets/wxWidgets/releases/download/v3.0.5/wxWidgets-3.0.5-headers.7z" -OutFile wxWidgets-headers.7z
         7z.exe x -aoa wxWidgets-headers.7z -o${{env.WXWIN}}
-
-    - name: Download and unpack wxWidgets source
-      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      shell: pwsh
-      run: |
-        Invoke-WebRequest -Uri "https://github.com/wxWidgets/wxWidgets/releases/download/v3.0.5/wxWidgets-3.0.5.7z" -OutFile wxWidgets-source.7z
-        7z.exe x -aoa wxWidgets-source.7z -o${{env.WXWIN}}
 
     - name: Download and unpack wxWidgets developer files
       working-directory: ${{env.GITHUB_WORKSPACE}}
@@ -101,12 +81,6 @@ jobs:
         Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/${{matrix.pg_zip}}" -OutFile postgres-binaries.zip
         7z.exe x postgres-binaries.zip -o${{env.PGDIR}}\..
 
-    - name: Set up Visual Studio shell
-      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
-      uses: egor-tensin/vs-shell@3b829f5acc8082151a836f5a3a179f69336ae1f2 # v2.3.0
-      with:
-        arch: x86
-
     - name: Build libssh2
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: cmd
@@ -115,40 +89,11 @@ jobs:
         cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCRYPTO_BACKEND=WinCNG -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=%LIBSSH2DIR% -DCMAKE_BUILD_TYPE=Release -A ${{matrix.cmake_arch}} ..\libssh2-libssh2-1.10.0
         cmake --build . --config Release --target install
 
-    - name: Build hhp2cached
-      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
-      working-directory: ${{env.WXWIN}}\utils\hhp2cached
-      shell: cmd
-      run: |
-        echo SHARED = 1 >> ..\..\build\msw\config.vc
-        echo BUILD = release>> ..\..\build\msw\config.vc
-        nmake -f makefile.vc COMPILER_VERSION=142
-
     - name: Build
       working-directory: ${{env.GITHUB_WORKSPACE}}
       # Build only the pgAdmin3 project, skip the Installer which requires VC++ merge modules
       run: msbuild /m /p:Configuration=${{matrix.build_conf}} /p:Platform=${{matrix.platform}} /t:pgAdmin3 ${{env.SOLUTION_FILE_PATH}}
 
-    - name: Upload pgAdmin3.exe
-      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
-      uses: actions/upload-artifact@v7
-      with:
-        name: pgAdmin3-Win32-${{matrix.build_conf}}
-        path: |
-          pgadmin/Release/pgAdmin3.exe
-          pgadmin/Release/*.dll
-
-    - name: Upload Installer
-      if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'Win32' }}
-      uses: actions/upload-artifact@v7
-      with:
-        name: pgAdmin3-Win32-Installer-${{matrix.build_conf}}
-        path: pkg/win32/pgadmin3.msi
-        if-no-files-found: ignore
-
-    # Help file (docs/en_US/_build/htmlhelp/pgadmin3.chm). Best effort: it needs
-    # Sphinx and Microsoft's HTML Help Workshop; without it the installer and the
-    # portable build are simply made without the help file.
     - name: Build help file
       if: ${{ matrix.build_conf == 'Release' && matrix.platform == 'x64' }}
       continue-on-error: true

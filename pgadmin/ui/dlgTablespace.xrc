@@ -197,7 +197,7 @@
                           </object>
                           <flag>wxEXPAND|wxALL</flag>
                         </object>
-                        <flag>wxALIGN_CENTER_VERTICAL</flag>
+                        <flag>wxEXPAND</flag>
                       </object>
                       <flag>wxTOP|wxLEFT|wxRIGHT|wxEXPAND</flag>
                       <border>4</border>
@@ -248,7 +248,7 @@
         <object class="wxStatusBar" name="unkStatusBar">
           <style>wxST_SIZEGRIP</style>
         </object>
-        <flag>wxALIGN_CENTER|wxTOP|wxLEFT|wxRIGHT</flag>
+        <flag>wxEXPAND|wxTOP|wxLEFT|wxRIGHT</flag>
         <border>3</border>
       </object>
     </object>

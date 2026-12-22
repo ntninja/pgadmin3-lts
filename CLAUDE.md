@@ -11,38 +11,41 @@ pgAdmin3 LTS is a maintenance fork of pgAdmin3, a GUI administration and develop
 ## Build System
 
 ### Prerequisites
-- **Linux/Unix**: wxGTK 2.8.x or 3.0.x, libxml2 2.6.18+, libxslt 1.1.x+, libssh2 1.10.0+, PostgreSQL 10.x+, GNU automake 1.9+, GNU autoconf 2.59+, GNU gcc 3.4+
+- **Linux/Unix**: wxGTK 3.0 or 3.2 (GTK 3), libpq, libxml2, libxslt, libssh2 1.10.0+, OpenSSL (default) or libgcrypt, GNU autoconf, automake and gcc; Sphinx for the docs
 - **Windows (x64 only)**: Microsoft Visual C++ 2019 (v142), Windows 10 Platform SDK, WiX toolset v3, wxMSW 3.0.5+ (`vc142_x64` binaries), libssh2 1.10.0+, PostgreSQL 64-bit binaries (CI uses 19.0)
 - **macOS (arm64)**: Xcode command line tools, Homebrew `wxwidgets@3.2` (or `wxwidgets`), `libpq`, `libssh2`, `libxml2`, `libxslt`, `openssl@3`, `gettext`, `autoconf`, `automake`, `pkgconf`, `dylibbundler`
 
 ### Building on Linux/Unix
 
+CI (`.github/workflows/ubuntubuild.yml`) builds on Ubuntu 22.04 (wxWidgets 3.0) and 24.04 (wxWidgets 3.2).
+
 ```bash
-# Install dependencies (Debian/Ubuntu/Mint)
-apt-get install libwxgtk3.0-dev wx3.0-headers wxgtk3.0 wx3.0
-apt-get install libssh2-1 libssh2-1-dev libgcrypt20 libgcrypt20-dev libjson-perl libpq-dev
+# Dependencies (Debian/Ubuntu): use libwxgtk3.0-gtk3-dev on Ubuntu 22.04
+sudo apt-get install build-essential autoconf automake autotools-dev \
+    libpq-dev libwxgtk3.2-dev libxml2-dev libxslt1-dev libssh2-1-dev libssl-dev \
+    python3-sphinx python3-sphinxcontrib.htmlhelp
 
-# Bootstrap (required when building from Git checkout)
-bash bootstrap
+# Bootstrap (required when building from a Git checkout)
+./bootstrap
 
-# Configure
-./configure --prefix=/opt/pgadmin3bigsql --with-libgcrypt --with-wx-version=3.0 CFLAGS=-fPIC CXXFLAGS=-fPIC
+# Configure: --with-wx-version must match the installed wxWidgets (3.0 or 3.2)
+./configure --with-wx-version=3.2 --enable-databasedesigner
 
-# Build
-make -j8
-
-# Install
-sudo make install
+make -j"$(nproc)"
+sudo make install          # installs under /usr/local by default
 ```
 
-**CentOS/RedHat variant**:
-```bash
-yum install wxGTK3 wxGTK3-devel
-yum install libssh2 libssh2-devel libxml2 libxml2-devel libxslt libxslt-devel openssl-devel
+Add `--enable-debug=yes` for a debug build, `--with-pgsql=DIR` for a libpq outside the default paths, `--with-libgcrypt` to use libgcrypt instead of OpenSSL, or `--without-sphinx-build` to skip the docs.
 
-bash bootstrap
-./configure --prefix=/opt/pgadmin3bigsql --with-wx-version=3.0 CFLAGS=-fPIC CXXFLAGS=-fPIC --with-pgsql=/usr/pgsql-18 --without-sphinx-build
-make -j8
+**Debian packages**: `dpkg-buildpackage` builds `pgadmin3-lts`, `pgadmin3-lts-data` and `pgadmin3-lts-doc` from `debian/` (configure options are in `debian/rules`, the version comes from `debian/changelog`). CI attaches them to tag releases.
+
+**RHEL/Fedora variant** (`wxGTK-devel` comes from EPEL on RHEL):
+```bash
+sudo dnf install gcc-c++ autoconf automake make wxGTK-devel libpq-devel \
+    libssh2-devel libxml2-devel libxslt-devel openssl-devel
+./bootstrap
+./configure --with-wx-version=3.2 --enable-databasedesigner --without-sphinx-build
+make -j"$(nproc)"
 sudo make install
 ```
 

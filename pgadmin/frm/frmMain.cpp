@@ -141,7 +141,7 @@ frmMain::frmMain(const wxString &title)
 
 	// notify wxAUI which frame to use
 	manager.SetManagedWindow(this);
-	manager.SetFlags(wxAUI_MGR_DEFAULT | wxAUI_MGR_TRANSPARENT_DRAG | wxAUI_MGR_ALLOW_ACTIVE_PANE);
+	manager.SetFlags(wxAUI_MGR_DEFAULT | wxAUI_MGR_TRANSPARENT_DRAG | PGA_AUI_LIVE_RESIZE | wxAUI_MGR_ALLOW_ACTIVE_PANE);
 
 	// wxGTK needs this deferred
 	pgaFactory::RealizeImages();

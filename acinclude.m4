@@ -770,7 +770,8 @@ AC_DEFUN([SETUP_WXWIDGETS],
 				# Use the default arch if none is specified.
 				if test "$OSX_ARCH" = ""
 				then
-					OSX_ARCH="-arch `uname -p`"
+					# uname -m gives arm64/x86_64; uname -p gives arm/i386, which are not valid -arch values
+					OSX_ARCH="-arch `uname -m`"
 				fi
 
 				LDFLAGS="$LDFLAGS -headerpad_max_install_names"
@@ -779,11 +780,11 @@ AC_DEFUN([SETUP_WXWIDGETS],
 				# Strip any existing arch flags from LDFLAGS and add the desired ones
 				# This is required as wxWidgets 2.8 (but not 2.9) includes the arch flags
 				# in it's --libs output.
-				pgadmin3_LDADD=`echo $pgadmin3_LDADD | sed -e "s/-arch ppc//g" -e "s/-arch i386//g" -e "s/-arch x86_64//g" -e "s/-arch ppc64//g"` 
+				pgadmin3_LDADD=`echo $pgadmin3_LDADD | sed -e "s/-arch ppc//g" -e "s/-arch i386//g" -e "s/-arch x86_64//g" -e "s/-arch ppc64//g" -e "s/-arch arm64//g"` 
 				pgadmin3_LDADD="$pgadmin3_LDADD $OSX_ARCH"
-				pgsTest_LDADD=`echo $pgsTest_LDADD | sed -e "s/-arch ppc//g" -e "s/-arch i386//g" -e "s/-arch x86_64//g" -e "s/-arch ppc64//g"`
+				pgsTest_LDADD=`echo $pgsTest_LDADD | sed -e "s/-arch ppc//g" -e "s/-arch i386//g" -e "s/-arch x86_64//g" -e "s/-arch ppc64//g" -e "s/-arch arm64//g"`
 				pgsTest_LDADD="$pgsTest_LDADD $OSX_ARCH"
-				pgScript_LDADD=`echo $pgScript_LDADD | sed -e "s/-arch ppc//g" -e "s/-arch i386//g" -e "s/-arch x86_64//g" -e "s/-arch ppc64//g"`
+				pgScript_LDADD=`echo $pgScript_LDADD | sed -e "s/-arch ppc//g" -e "s/-arch i386//g" -e "s/-arch x86_64//g" -e "s/-arch ppc64//g" -e "s/-arch arm64//g"`
 				pgScript_LDADD="$pgScript_LDADD $OSX_ARCH"
 				png2c_LDADD="$OSX_ARCH"
 

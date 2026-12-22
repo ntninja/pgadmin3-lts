@@ -1,3 +1,19 @@
+pgadmin3-lts (1.23.4) unstable; urgency=medium
+
+  * Restore the expanding controls in dialog layouts, which had lost their
+    sizing and positions.
+
+ -- Nicolas Ross <nicolas@cybercat.ca>  Mon, 21 Dec 2026 12:00:00 -0500
+
+pgadmin3-lts (1.23.3) unstable; urgency=medium
+
+  * PostgreSQL 19 support; regenerate the keyword list, which fixes quoting
+    of PostgreSQL 17+ keywords.
+  * Look for pg_dump in PostgreSQL 10 and later install folders.
+  * Resize panes live so the resize bar is not drawn on another monitor.
+
+ -- Nicolas Ross <nicolas@cybercat.ca>  Sat, 19 Dec 2026 11:30:00 -0500
+
 pgadmin3-lts (1.23.1b) UNRELEASED; urgency=medium
 
   * New upstream release.

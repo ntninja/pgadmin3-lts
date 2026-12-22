@@ -79,7 +79,7 @@ frmDebugger::frmDebugger(frmMain *_parent, dbgController *_controller,
 	SetFont(settings->GetSystemFont());
 
 	m_manager.SetManagedWindow(this);
-	m_manager.SetFlags(wxAUI_MGR_DEFAULT | wxAUI_MGR_TRANSPARENT_DRAG);
+	m_manager.SetFlags(wxAUI_MGR_DEFAULT | wxAUI_MGR_TRANSPARENT_DRAG | PGA_AUI_LIVE_RESIZE);
 
 	// Define the icon for this window
 	SetIcon(*debugger_png_ico);

@@ -2,6 +2,10 @@ name: Ubuntu build
 
 on: [push, pull_request]
 
+# Read-only by default; only the release job below can write
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on:  ${{ matrix.os }}
@@ -18,7 +22,9 @@ jobs:
       WX_VERSION: "${{ matrix.os == 'ubuntu-22.04' && '3.0' || '3.2' }}"
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     # System setup
     - name: Update package lists
@@ -55,20 +61,39 @@ jobs:
       run: |
         dpkg-buildpackage -j4
 
-        # Annotate created packages with OS code name
-        pushd ..
-        for filename in pgadmin3-lts*.{deb,buildinfo,tar.xz};
+        # Annotate created packages with OS code name and collect them in the workspace
+        mkdir -p packages
+        for filename in ../pgadmin3-lts*.{deb,buildinfo,tar.xz};
         do
-          mv "${filename}" "${filename%%_*}_ubuntu-22.04_${filename#*_}"
+          base="$(basename "${filename}")"
+          mv "${filename}" "packages/${base%%_*}_${{ matrix.os }}_${base#*_}"
         done
-        popd
+        ls -l packages
 
-    # Publish Debian packages if tagged
-    - name: Release
-      uses: softprops/action-gh-release@v2
-      if: matrix.build_conf == 'Release' && github.ref_type == 'tag'
+    - name: Upload Debian packages
+      if: matrix.build_conf == 'Release'
+      uses: actions/upload-artifact@v7
       with:
-        files: |
-          ../pgadmin3-lts*.deb
-          ../pgadmin3-lts*.buildinfo
-          ../pgadmin3-lts*.tar.xz
+        name: debian-${{ matrix.os }}
+        path: packages/
+
+  # Publish the Debian packages when a tag is pushed. This is the only job with
+  # write access, and it runs no build code.
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: debian-*
+        merge-multiple: true
+        path: packages
+
+    - name: Release
+      uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      with:
+        files: packages/*

@@ -56,12 +56,21 @@
 #error wxWidgets must be compiled with Unicode support to build pgAdmin.
 #endif
 
+// Resize AUI panes live instead of drawing a resize hint on the screen: the hint
+// is drawn with screen coordinates and lands on the wrong monitor on
+// multi-monitor (and mixed DPI) setups.
+#if wxCHECK_VERSION(2, 9, 0)
+#define PGA_AUI_LIVE_RESIZE wxAUI_MGR_LIVE_RESIZE
+#else
+#define PGA_AUI_LIVE_RESIZE 0
+#endif
+
 // Supported server minimum and maximum values.
 const short SERVER_MIN_VERSION_N = 0x0804;
 const wxString SERVER_MIN_VERSION_T = wxT("8.4");
 /*ABDUL:BEGIN*/
-const short SERVER_MAX_VERSION_N = 0x12FF;
-const wxString SERVER_MAX_VERSION_T = wxT("18.255");
+const short SERVER_MAX_VERSION_N = 0x13FF;
+const wxString SERVER_MAX_VERSION_T = wxT("19.255");
 /*ABDUL:END*/
 
 // Supported Greenplum Database and Greenplum HAWQ minimum and maximum values.

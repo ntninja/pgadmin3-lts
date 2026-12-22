@@ -37,12 +37,12 @@ gqbController::gqbController(gqbModel *_model, wxWindow *gqbParent, ctlAuiNotebo
 	wxSize tablesBrowserSize = wxSize(200, 800);  //Initial Size
 
 	// Initialize Main Splitter
-	gqbMainContainer = new wxSplitterWindow(gqbParent, GQB_HORZ_SASH, wxDefaultPosition, wxDefaultSize, wxSP_3D);
+	gqbMainContainer = new wxSplitterWindow(gqbParent, GQB_HORZ_SASH, wxDefaultPosition, wxDefaultSize, wxSP_3D | wxSP_LIVE_UPDATE);
 	tabs = new wxNotebook(gqbMainContainer, CTL_NTBKPANELS, wxDefaultPosition, wxDefaultSize);
 
 	// Initialize view container with tables browser
 	// GQB-TODO: change 976 with a enum value of events.h
-	gqbContainer = new gqbSplitter(gqbMainContainer, 976, wxDefaultPosition, wxDefaultSize, wxSP_3D);
+	gqbContainer = new gqbSplitter(gqbMainContainer, 976, wxDefaultPosition, wxDefaultSize, wxSP_3D | wxSP_LIVE_UPDATE);
 
 	// Initialize view canvas and tables tree
 	browserPanel = new wxPanel(gqbContainer, wxID_ANY, wxDefaultPosition, tablesBrowserSize);
